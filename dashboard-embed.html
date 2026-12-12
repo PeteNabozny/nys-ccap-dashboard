@@ -1097,24 +1097,29 @@ const _defaultCounties = _countyTiers[Math.floor(Math.random() * _countyTiers.le
   // All counties + NYC, sorted ascending by base funding
   const entries = Object.entries(DATA.ccbgByCounty)
     .sort((a,b) => a[1].fundingPerChild - b[1].fundingPerChild);
-  const labels     = entries.map(e => e[0]);
-  const baseValues = entries.map(e => +e[1].fundingPerChild.toFixed(0));
+  const labels      = entries.map(e => e[0]);
+  const baseValues  = entries.map(e => +e[1].fundingPerChild.toFixed(0));
   const supplValues = entries.map(e => +(e[1].supplementalPerChild || 0).toFixed(0));
 
-  const chart = new Chart(document.getElementById('fundingChart'), {
+  // Dynamic height so all county names are visible
+  const canvas = document.getElementById('fundingChart');
+  const wrap = canvas.closest('.chart-wrap');
+  wrap.style.height = Math.max(400, entries.length * 26) + 'px';
+
+  const chart = new Chart(canvas, {
     type: 'bar',
     data: {
       labels,
       datasets: [
         {
-          label: 'Base Funding / Eligible Child ($)',
+          label: 'Base Funding / Eligible Child',
           data: baseValues,
           backgroundColor: 'rgba(41,128,185,0.8)',
           borderColor: 'rgba(41,128,185,1)',
           borderWidth: 1
         },
         {
-          label: 'Max Supplemental Funding / Eligible Child ($)',
+          label: 'Max Supplemental / Eligible Child',
           data: supplValues,
           backgroundColor: 'rgba(39,174,96,0.75)',
           borderColor: 'rgba(39,174,96,1)',
@@ -1127,12 +1132,21 @@ const _defaultCounties = _countyTiers[Math.floor(Math.random() * _countyTiers.le
       plugins: {
         legend: { display: true, position: 'bottom', labels: { font: { size: 10 } } },
         tooltip: {
+          mode: 'index',
           callbacks: {
-            label: ctx => ' $' + fmt(ctx.parsed.x),
+            label: ctx => {
+              if (ctx.parsed.x === 0) return null;
+              const prefix = ctx.datasetIndex === 0 ? ' Base: ' : ' Max supplemental: ';
+              return prefix + '$' + fmt(Math.round(ctx.parsed.x));
+            },
             footer: items => {
               const idx = items[0].dataIndex;
-              const max = entries[idx][1].maxFundingPerChild;
-              return 'Max total: $' + fmt(Math.round(max));
+              const d = entries[idx][1];
+              const lines = [' Eligible children: ' + fmt(Math.ceil(d.eligible))];
+              if (d.maxFundingPerChild > d.fundingPerChild) {
+                lines.push(' Max total: $' + fmt(Math.round(d.maxFundingPerChild)));
+              }
+              return lines;
             }
           }
         },
